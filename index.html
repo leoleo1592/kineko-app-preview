@@ -1,0 +1,1206 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=390, initial-scale=1">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300;1,400&family=Noto+Sans+JP:wght@300;400;700;900&display=swap');
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { height:100%; background:#E8E8E8; display:flex; align-items:center; justify-content:center; min-height:100vh; padding:20px; font-family:'Noto Sans JP',sans-serif; }
+
+  .phone-frame {
+    width:390px; height:844px; background:#F5F0DC; color:#1A1A1A;
+    position:relative; overflow:hidden;
+    border-radius:48px; border:2px solid #ccc;
+    box-shadow:0 20px 60px rgba(0,0,0,0.2);
+  }
+
+  /* All screens hidden by default */
+  .screen { display:none; position:absolute; top:0; left:0; right:0; bottom:0; background:#F5F0DC; }
+  .screen.active { display:block; }
+
+  .scroll-area {
+    position:absolute; top:0; left:0; right:0; bottom:70px;
+    overflow-y:auto; overflow-x:hidden;
+    -webkit-overflow-scrolling:touch; scrollbar-width:none;
+  }
+  .scroll-area::-webkit-scrollbar { display:none; }
+
+  /* ===== TAB BAR ===== */
+  .tab-bar {
+    position:absolute; bottom:0; left:0; right:0; height:70px;
+    background:#F5F0DC; border-top:2px solid #1A1A1A;
+    display:flex; align-items:flex-start; padding-top:10px;
+    z-index:100;
+  }
+  .tab-item { flex:1; display:flex; flex-direction:column; align-items:center; gap:3px; cursor:pointer; }
+  .tab-icon { font-size:18px; color:#BBBBBB; }
+  .tab-label { font-size:10px; color:#BBBBBB; }
+  .tab-bar.dark { background:#F5F0DC; border-top-color:#1A1A1A; }
+  .tab-bar.dark .tab-icon { color:#BBBBBB; }
+  .tab-bar.dark .tab-label { color:#BBBBBB; }
+
+  /* Active tab state set via JS */
+  .tab-item[data-tab="home"].tab-active .tab-icon,
+  .tab-item[data-tab="search"].tab-active .tab-icon,
+  .tab-item[data-tab="map"].tab-active .tab-icon,
+  .tab-item[data-tab="ticket"].tab-active .tab-icon { color:#C0392B; }
+  .tab-item[data-tab="home"].tab-active .tab-label,
+  .tab-item[data-tab="search"].tab-active .tab-label,
+  .tab-item[data-tab="map"].tab-active .tab-label,
+  .tab-item[data-tab="ticket"].tab-active .tab-label { color:#C0392B; font-weight:700; }
+  .tab-bar.dark .tab-item.tab-active .tab-icon { color:#C0392B; }
+  .tab-bar.dark .tab-item.tab-active .tab-label { color:#C0392B; font-weight:700; }
+
+  /* ===== SHARED ===== */
+  .status-bar { display:flex; justify-content:space-between; align-items:center; padding:14px 24px 8px; font-size:12px; }
+  .status-time { font-weight:700; font-size:15px; }
+  .section-label { padding:0 24px 10px; font-size:11px; font-weight:700; letter-spacing:0.12em; text-transform:uppercase; color:#888; }
+  .back-header { display:flex; align-items:center; gap:12px; padding:14px 20px 12px; border-bottom:1px solid #DDD8C0; }
+  .back-btn { width:36px; height:36px; border-radius:50%; background:#FFFFFF; border:2px solid #1A1A1A; display:flex; align-items:center; justify-content:center; font-size:16px; cursor:pointer; flex-shrink:0; }
+  .back-title { font-size:16px; font-weight:700; }
+  .back-sub { font-size:11px; color:#888; margin-top:1px; }
+
+  /* ===== HOME ===== */
+  .header { padding:8px 24px 4px; display:flex; justify-content:space-between; align-items:flex-start; }
+  .header-logo { font-family:'Cormorant Garamond',serif; font-size:11px; letter-spacing:0.12em; color:#888; text-transform:uppercase; margin-bottom:2px; }
+  .header-title { font-size:22px; font-weight:900; color:#1A1A1A; line-height:1.2; }
+  .header-title .num { color:#C0392B; }
+  .header-sub { font-size:11px; color:#888; margin-top:2px; }
+  .header-avatar { width:40px; height:40px; border-radius:50%; background:#FFFFFF; border:2px solid #1A1A1A; display:flex; align-items:center; justify-content:center; font-size:14px; font-weight:700; color:#1A1A1A; flex-shrink:0; }
+  .date-strip { padding:12px 24px 16px; display:flex; gap:8px; overflow-x:auto; scrollbar-width:none; }
+  .date-strip::-webkit-scrollbar { display:none; }
+  .date-chip { flex-shrink:0; padding:7px 13px; border-radius:100px; font-size:11px; background:#FFFFFF; color:#888; border:1px solid #DDD8C0; text-align:center; line-height:1.3; cursor:pointer; transition:all 0.15s; }
+  .date-chip .day-num { display:block; font-weight:700; font-size:13px; color:#1A1A1A; }
+  .date-chip.active { background:#C0392B; color:#FFFFFF; border-color:#C0392B; }
+  .date-chip.active .day-num { color:#FFFFFF; }
+  .notice-banner { margin:0 24px 20px; padding:10px 14px; background:#FFF8E7; border:1.5px solid #C9A84C; border-radius:10px; display:flex; align-items:center; gap:10px; }
+  .notice-text { font-size:11px; color:#7A6A30; line-height:1.5; }
+  .notice-text strong { font-weight:700; color:#5A4A10; }
+  .next-ticket { margin:0 24px 24px; border-radius:16px; background:#FFFFFF; border:2px solid #1A1A1A; overflow:hidden; box-shadow:4px 4px 0 #1A1A1A; cursor:pointer; transition:transform 0.1s,box-shadow 0.1s; }
+  .next-ticket:active { transform:translate(2px,2px); box-shadow:2px 2px 0 #1A1A1A; }
+  .ticket-film-bg { height:130px; background:linear-gradient(135deg,#1a1200 0%,#3d2e00 60%,#2a1f00 100%); position:relative; display:flex; align-items:flex-end; justify-content:space-between; padding:12px 16px; }
+  .ticket-film-bg::before { content:'♪'; position:absolute; top:50%; left:50%; transform:translate(-50%,-60%); font-size:40px; color:rgba(201,168,76,0.4); }
+  .ticket-badge { background:#C0392B; color:#FFFFFF; font-size:10px; font-weight:700; letter-spacing:0.08em; text-transform:uppercase; padding:4px 10px; border-radius:100px; }
+  .ticket-price-badge { background:rgba(255,255,255,0.15); border:1px solid rgba(255,255,255,0.4); color:#FFFFFF; font-size:11px; font-weight:700; padding:4px 10px; border-radius:100px; }
+  .ticket-info { padding:14px 16px 16px; }
+  .ticket-time-row { display:flex; align-items:center; gap:8px; margin-bottom:6px; flex-wrap:wrap; }
+  .ticket-countdown { font-size:12px; font-weight:700; color:#C0392B; }
+  .ticket-dot { width:3px; height:3px; border-radius:50%; background:#CCC; }
+  .ticket-time { font-size:12px; color:#888; }
+  .ticket-title { font-family:'Cormorant Garamond',serif; font-size:22px; font-weight:600; color:#1A1A1A; margin-bottom:2px; font-style:italic; }
+  .ticket-title-ja { font-size:12px; color:#555; margin-bottom:12px; }
+  .ticket-divider { height:1px; background:repeating-linear-gradient(90deg,#DDD8C0 0px,#DDD8C0 6px,transparent 6px,transparent 12px); margin:0 -16px 14px; position:relative; }
+  .ticket-divider::before { content:''; position:absolute; left:-9px; top:-8px; width:16px; height:16px; border-radius:50%; background:#F5F0DC; border:2px solid #1A1A1A; }
+  .ticket-divider::after { content:''; position:absolute; right:-9px; top:-8px; width:16px; height:16px; border-radius:50%; background:#F5F0DC; border:2px solid #1A1A1A; }
+  .ticket-bottom { display:flex; justify-content:space-between; align-items:center; }
+  .ticket-venue { font-size:12px; color:#888; }
+  .ticket-venue strong { display:block; font-size:13px; color:#1A1A1A; font-weight:700; margin-bottom:2px; }
+  .qr-hint { background:#1A1A1A; color:#FFFFFF; border:none; border-radius:10px; padding:10px 18px; font-size:13px; font-weight:700; cursor:pointer; font-family:'Noto Sans JP',sans-serif; }
+  .discover-scroll { padding:0 24px 24px; display:flex; gap:12px; overflow-x:auto; scrollbar-width:none; }
+  .discover-scroll::-webkit-scrollbar { display:none; }
+  .discover-card { flex-shrink:0; width:158px; border-radius:12px; background:#FFFFFF; border:2px solid #1A1A1A; overflow:hidden; box-shadow:3px 3px 0 #1A1A1A; cursor:pointer; transition:transform 0.1s,box-shadow 0.1s; }
+  .discover-card:active { transform:translate(1px,1px); box-shadow:2px 2px 0 #1A1A1A; }
+  .discover-img { height:90px; display:flex; align-items:center; justify-content:center; font-size:26px; position:relative; }
+  .bg-blue { background:linear-gradient(135deg,#1a1a2e,#2d3561); }
+  .bg-green { background:linear-gradient(135deg,#1a2e1a,#2a4a2a); }
+  .bg-red { background:linear-gradient(135deg,#2e1a1a,#4a2a2a); }
+  .bg-gold { background:linear-gradient(135deg,#2e2500,#4a3d00); }
+  .discover-tag { position:absolute; top:8px; left:8px; background:#FFFFFF; border:1.5px solid #1A1A1A; color:#1A1A1A; font-size:9px; font-weight:700; text-transform:uppercase; padding:3px 7px; border-radius:100px; }
+  .discover-info { padding:9px 11px 11px; }
+  .discover-time { font-size:11px; font-weight:700; color:#C0392B; margin-bottom:3px; }
+  .discover-name { font-size:12px; color:#1A1A1A; line-height:1.4; font-weight:700; }
+  .discover-venue { font-size:11px; color:#888; margin-top:3px; }
+
+  /* ===== SCHEDULE (sub-screen of home) ===== */
+  .schedule-item { margin:0 24px 12px; padding:14px 16px; background:#FFFFFF; border:2px solid #1A1A1A; border-radius:12px; box-shadow:3px 3px 0 #1A1A1A; cursor:pointer; display:flex; gap:14px; align-items:flex-start; transition:transform 0.1s; }
+  .schedule-item:active { transform:translate(1px,1px); box-shadow:2px 2px 0 #1A1A1A; }
+  .schedule-time-col { flex-shrink:0; text-align:center; width:48px; }
+  .sched-time-start { font-size:14px; font-weight:700; color:#1A1A1A; }
+  .sched-time-end { font-size:11px; color:#888; margin-top:2px; }
+  .sched-tag { display:inline-block; font-size:9px; font-weight:700; text-transform:uppercase; padding:2px 8px; border-radius:100px; margin-bottom:5px; border:1.5px solid #1A1A1A; color:#1A1A1A; background:#F5F0DC; }
+  .sched-tag.red { background:#C0392B; color:#FFFFFF; border-color:#C0392B; }
+  .sched-tag.gold { background:#C9A84C; color:#FFFFFF; border-color:#C9A84C; }
+  .sched-name { font-size:14px; font-weight:700; color:#1A1A1A; margin-bottom:3px; }
+  .sched-venue { font-size:11px; color:#888; }
+
+  /* ===== QR SCREEN ===== */
+  .qr-content { padding:20px 24px; display:flex; flex-direction:column; align-items:center; gap:20px; }
+  .qr-event-info { width:100%; padding:16px; background:#2A2A2A; border-radius:12px; border:1px solid #333; }
+  .qr-event-tag { display:inline-block; background:#C0392B; color:#FFFFFF; font-size:10px; font-weight:700; padding:3px 10px; border-radius:100px; margin-bottom:8px; text-transform:uppercase; }
+  .qr-event-title { font-family:'Cormorant Garamond',serif; font-size:20px; font-style:italic; color:#F5F0E8; margin-bottom:4px; }
+  .qr-event-meta { font-size:12px; color:#888; }
+  .qr-box { width:220px; height:220px; background:#FFFFFF; border-radius:16px; padding:16px; display:flex; align-items:center; justify-content:center; position:relative; }
+  .qr-inner { width:100%; height:100%; background-image:repeating-linear-gradient(0deg,#1A1A1A 0px,#1A1A1A 8px,transparent 8px,transparent 16px),repeating-linear-gradient(90deg,#1A1A1A 0px,#1A1A1A 8px,transparent 8px,transparent 16px); background-size:16px 16px; opacity:0.12; border-radius:4px; position:absolute; top:16px; left:16px; right:16px; bottom:16px; }
+  .qr-corner { position:absolute; width:40px; height:40px; border:4px solid #1A1A1A; }
+  .qr-corner.tl { top:16px; left:16px; border-right:none; border-bottom:none; border-radius:4px 0 0 0; }
+  .qr-corner.tr { top:16px; right:16px; border-left:none; border-bottom:none; border-radius:0 4px 0 0; }
+  .qr-corner.bl { bottom:16px; left:16px; border-right:none; border-top:none; border-radius:0 0 0 4px; }
+  .qr-corner.br { bottom:16px; right:16px; border-left:none; border-top:none; border-radius:0 0 4px 0; }
+  .qr-center { width:48px; height:48px; background:#1A1A1A; border-radius:6px; display:flex; align-items:center; justify-content:center; font-size:20px; position:relative; z-index:1; }
+  .qr-ticket-detail { width:100%; padding:16px; background:#2A2A2A; border-radius:12px; border:1px solid #333; }
+  .qr-detail-row { display:flex; justify-content:space-between; align-items:center; padding:8px 0; border-bottom:1px solid #333; }
+  .qr-detail-row:last-child { border-bottom:none; }
+  .qr-detail-label { font-size:11px; color:#888; }
+  .qr-detail-value { font-size:12px; font-weight:700; color:#F5F0E8; }
+
+  /* ===== SEARCH ===== */
+  .search-header { padding:14px 24px 0; }
+  .search-logo { font-family:'Cormorant Garamond',serif; font-size:11px; letter-spacing:0.12em; color:#888; text-transform:uppercase; margin-bottom:2px; }
+  .search-title { font-size:22px; font-weight:900; color:#1A1A1A; }
+  .search-title span { color:#C0392B; }
+  .search-box { margin:14px 24px 0; display:flex; align-items:center; gap:10px; background:#FFFFFF; border:2px solid #1A1A1A; border-radius:12px; padding:12px 16px; box-shadow:3px 3px 0 #1A1A1A; }
+  .search-icon { font-size:16px; color:#888; flex-shrink:0; }
+  .search-input { flex:1; border:none; background:transparent; font-size:14px; font-family:'Noto Sans JP',sans-serif; color:#1A1A1A; outline:none; }
+  .search-input::placeholder { color:#BBBBBB; }
+  .filter-section { padding:14px 0 0; }
+  .filter-strip { padding:0 24px 10px; display:flex; gap:8px; overflow-x:auto; scrollbar-width:none; }
+  .filter-strip::-webkit-scrollbar { display:none; }
+  .filter-chip { flex-shrink:0; padding:6px 14px; border-radius:100px; font-size:12px; cursor:pointer; background:#FFFFFF; color:#888; border:1.5px solid #DDD8C0; transition:all 0.15s; white-space:nowrap; }
+  .filter-chip.active { background:#1A1A1A; color:#FFFFFF; border-color:#1A1A1A; font-weight:700; }
+  .filter-chip.cat-active { background:#C0392B; color:#FFFFFF; border-color:#C0392B; font-weight:700; }
+  .result-count { padding:4px 24px 10px; font-size:11px; color:#888; }
+  .result-count span { color:#1A1A1A; font-weight:700; }
+  .program-list { padding:0 24px; }
+  .program-item { margin-bottom:12px; background:#FFFFFF; border:2px solid #1A1A1A; border-radius:14px; overflow:hidden; box-shadow:3px 3px 0 #1A1A1A; cursor:pointer; transition:transform 0.1s,box-shadow 0.1s; display:flex; }
+  .program-item:active { transform:translate(1px,1px); box-shadow:2px 2px 0 #1A1A1A; }
+  .program-item-color { width:6px; flex-shrink:0; }
+  .program-item-body { flex:1; padding:14px 14px 14px 12px; }
+  .program-item-top { display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:6px; }
+  .program-tag { display:inline-block; font-size:9px; font-weight:700; text-transform:uppercase; padding:3px 8px; border-radius:100px; border:1.5px solid; }
+  .program-tag.children { background:#EBF5FB; color:#1A5276; border-color:#1A5276; }
+  .program-tag.teens { background:#F4ECF7; color:#6C3483; border-color:#6C3483; }
+  .program-tag.workshop { background:#EAFAF1; color:#1E8449; border-color:#1E8449; }
+  .program-tag.stage { background:#FEF9E7; color:#7D6608; border-color:#7D6608; }
+  .program-tag.event { background:#FDEDEC; color:#922B21; border-color:#922B21; }
+  .program-tag.live { background:#FDF2E9; color:#935116; border-color:#935116; }
+  .program-date-badge { font-size:10px; color:#888; }
+  .program-name { font-size:15px; font-weight:700; color:#1A1A1A; margin-bottom:4px; line-height:1.4; }
+  .program-sub { font-family:'Cormorant Garamond',serif; font-size:13px; font-style:italic; color:#888; margin-bottom:8px; }
+  .program-meta { display:flex; gap:12px; flex-wrap:wrap; }
+  .program-meta-item { display:flex; align-items:center; gap:4px; font-size:11px; color:#888; }
+  .program-price { font-size:12px; font-weight:700; color:#C0392B; }
+  .bar-children { background:#1A5276; }
+  .bar-teens { background:#6C3483; }
+  .bar-workshop { background:#1E8449; }
+  .bar-stage { background:#7D6608; }
+  .bar-event { background:#922B21; }
+  .bar-live { background:#935116; }
+
+  /* ===== DETAIL (shared for search & home discover) ===== */
+  .detail-hero { height:180px; position:relative; display:flex; align-items:flex-end; padding:16px 20px; }
+  .detail-hero-emoji { position:absolute; top:50%; left:50%; transform:translate(-50%,-60%); font-size:56px; opacity:0.5; }
+  .detail-hero-tag { position:relative; z-index:1; background:#FFFFFF; border:2px solid #1A1A1A; font-size:11px; font-weight:700; padding:5px 14px; border-radius:100px; }
+  .detail-body { padding:18px 24px; }
+  .detail-title { font-size:21px; font-weight:900; color:#1A1A1A; line-height:1.3; margin-bottom:3px; }
+  .detail-subtitle { font-family:'Cormorant Garamond',serif; font-size:14px; font-style:italic; color:#888; margin-bottom:18px; }
+  .detail-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:18px; }
+  .detail-cell { background:#FFFFFF; border:2px solid #1A1A1A; border-radius:10px; padding:11px 13px; box-shadow:2px 2px 0 #1A1A1A; }
+  .detail-cell.full { grid-column:1/-1; }
+  .detail-cell-label { font-size:10px; color:#888; font-weight:700; text-transform:uppercase; letter-spacing:0.08em; margin-bottom:3px; }
+  .detail-cell-value { font-size:13px; font-weight:700; color:#1A1A1A; line-height:1.4; }
+  .detail-desc { font-size:13px; color:#444; line-height:1.8; margin-bottom:20px; }
+  .detail-cta { width:100%; padding:15px; color:#FFFFFF; border:2px solid #1A1A1A; border-radius:12px; font-size:15px; font-weight:700; cursor:pointer; font-family:'Noto Sans JP',sans-serif; box-shadow:3px 3px 0 #1A1A1A; }
+  .detail-cta.paid { background:#C0392B; }
+  .detail-cta.free { background:#1A1A1A; }
+
+  /* ===== MAP placeholder ===== */
+  .map-placeholder { display:flex; flex-direction:column; align-items:center; justify-content:center; height:100%; gap:12px; padding:40px; text-align:center; }
+  .map-placeholder-icon { font-size:56px; opacity:0.4; }
+  .map-placeholder-title { font-size:18px; font-weight:700; color:#1A1A1A; }
+  .map-placeholder-sub { font-size:13px; color:#888; line-height:1.6; }
+</style>
+</head>
+<body>
+<div class="phone-frame">
+
+  <!-- ========== HOME ========== -->
+  <div class="screen active" id="screen-home">
+    <div class="scroll-area">
+      <div class="status-bar"><span class="status-time">9:41</span><span style="font-size:11px;color:#888;">● ● ●  WiFi  🔋</span></div>
+      <div class="header">
+        <div>
+          <div class="header-logo">KINEKO International Film Festival</div>
+          <div class="header-title"><span class="num">33.</span>キネコ国際映画祭</div>
+          <div class="header-sub">二子玉川の街が映画館になる！</div>
+        </div>
+        <div class="header-avatar">田</div>
+      </div>
+      <div class="date-strip">
+        <div class="date-chip" onclick="showSchedule('10/30','金・オープニング')"><span class="day-num">10/30</span><span style="font-size:9px;color:#C0392B;display:block;">金 OP</span></div>
+        <div class="date-chip" onclick="showSchedule('10/31','土')"><span class="day-num">10/31</span><span style="font-size:10px;">土</span></div>
+        <div class="date-chip active" onclick="showSchedule('11/1','日')"><span class="day-num">11/1</span><span style="font-size:10px;">日</span></div>
+        <div class="date-chip" onclick="showSchedule('11/2','月')"><span class="day-num">11/2</span><span style="font-size:10px;">月</span></div>
+        <div class="date-chip" onclick="showSchedule('11/3','火祝・クロージング')"><span class="day-num">11/3</span><span style="font-size:10px;">火祝</span></div>
+      </div>
+      <div class="notice-banner">
+        <div style="font-size:16px;">🎻</div>
+        <div class="notice-text"><strong>本日開催 — Wonderful Film Harmony</strong><br>オーケストラ×生吹き替え上映 / 14:00・17:00 の2回</div>
+      </div>
+      <div class="section-label">次の上映まで</div>
+      <div class="next-ticket" onclick="showQR()">
+        <div class="ticket-film-bg">
+          <div class="ticket-badge">Children · ライブシネマ</div>
+          <div class="ticket-price-badge">¥3,500〜</div>
+        </div>
+        <div class="ticket-info">
+          <div class="ticket-time-row">
+            <span class="ticket-countdown">あと 2時間 15分</span>
+            <div class="ticket-dot"></div>
+            <span class="ticket-time">14:00 – 15:30</span>
+          </div>
+          <div class="ticket-title">Wonderful Film Harmony</div>
+          <div class="ticket-title-ja">声優生吹き替え × フルオーケストラ上映</div>
+          <div class="ticket-divider"></div>
+          <div class="ticket-bottom">
+            <div class="ticket-venue"><strong>せたがやイーグレットホール</strong>世田谷区民会館</div>
+            <button class="qr-hint" onclick="event.stopPropagation();showQR()">QR表示</button>
+          </div>
+        </div>
+      </div>
+      <div class="section-label">この時間帯、他にも</div>
+      <div class="discover-scroll">
+        <div class="discover-card" onclick="showDetail(7)"><div class="discover-img bg-green">🎨<div class="discover-tag">Marche</div></div><div class="discover-info"><div class="discover-time">10:00 – 17:00</div><div class="discover-name">キネコマルシェ</div><div class="discover-venue">ライズ中央広場</div></div></div>
+        <div class="discover-card" onclick="showDetail(8)"><div class="discover-img bg-gold">🎤<div class="discover-tag">Stage</div></div><div class="discover-info"><div class="discover-time">13:00 – 15:00</div><div class="discover-name">キネコゴールドステージ</div><div class="discover-venue">ライズ ガレリア</div></div></div>
+        <div class="discover-card" onclick="showDetail(5)"><div class="discover-img bg-blue">🎬<div class="discover-tag">Teens</div></div><div class="discover-info"><div class="discover-time">14:30 – 16:00</div><div class="discover-name">ティーンズ部門上映</div><div class="discover-venue">109シネマズ二子玉川</div></div></div>
+        <div class="discover-card" onclick="showDetail(9)"><div class="discover-img bg-red">🎭<div class="discover-tag">Workshop</div></div><div class="discover-info"><div class="discover-time">15:00 – 16:30</div><div class="discover-name">声優体験ワークショップ</div><div class="discover-venue">会場調整中</div></div></div>
+      </div>
+    </div>
+    <div class="tab-bar" id="tab-home">
+      <div class="tab-item tab-active" data-tab="home" onclick="switchTab('home')"><div class="tab-icon">⌂</div><div class="tab-label">ホーム</div></div>
+      <div class="tab-item" data-tab="search" onclick="switchTab('search')"><div class="tab-icon">◎</div><div class="tab-label">さがす</div></div>
+      <div class="tab-item" data-tab="map" onclick="switchTab('map')"><div class="tab-icon">⊕</div><div class="tab-label">マップ</div></div>
+      <div class="tab-item" data-tab="ticket" onclick="switchTab('ticket')"><div class="tab-icon">▣</div><div class="tab-label">チケット</div></div>
+    </div>
+  </div>
+
+  <!-- ========== SCHEDULE (sub of home) ========== -->
+  <div class="screen" id="screen-schedule">
+    <div class="scroll-area">
+      <div class="status-bar"><span class="status-time">9:41</span><span style="font-size:11px;color:#888;">● ● ●  WiFi  🔋</span></div>
+      <div class="back-header">
+        <div class="back-btn" onclick="goBack()">←</div>
+        <div><div class="back-title" id="schedule-title">11/1（日）のスケジュール</div><div class="back-sub">33. キネコ国際映画祭</div></div>
+      </div>
+      <div style="padding:16px 24px 8px;">
+        <div style="font-size:11px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:#888;margin-bottom:12px;">午前</div>
+        <div class="schedule-item" onclick="showDetail(7)"><div class="schedule-time-col"><div class="sched-time-start">10:00</div><div class="sched-time-end">17:00</div></div><div style="flex:1;"><span class="sched-tag gold">Marche</span><div class="sched-name">キネコマルシェ</div><div class="sched-venue">ライズ中央広場</div></div></div>
+        <div class="schedule-item" onclick="showDetail(3)"><div class="schedule-time-col"><div class="sched-time-start">11:00</div><div class="sched-time-end">12:30</div></div><div style="flex:1;"><span class="sched-tag">Children</span><div class="sched-name">スウェーデンフォーカス上映</div><div class="sched-venue">ライズ スタジオ＆ホール</div></div></div>
+        <div style="font-size:11px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:#888;margin:16px 0 12px;">午後</div>
+        <div class="schedule-item" onclick="showDetail(8)"><div class="schedule-time-col"><div class="sched-time-start">13:00</div><div class="sched-time-end">15:00</div></div><div style="flex:1;"><span class="sched-tag gold">Stage</span><div class="sched-name">キネコゴールドステージ</div><div class="sched-venue">ライズ ガレリア</div></div></div>
+        <div class="schedule-item" onclick="showQR()"><div class="schedule-time-col"><div class="sched-time-start">14:00</div><div class="sched-time-end">15:30</div></div><div style="flex:1;"><span class="sched-tag red">チケットあり</span><div class="sched-name">Wonderful Film Harmony</div><div class="sched-venue">せたがやイーグレットホール</div></div></div>
+        <div class="schedule-item" onclick="showDetail(5)"><div class="schedule-time-col"><div class="sched-time-start">14:30</div><div class="sched-time-end">16:00</div></div><div style="flex:1;"><span class="sched-tag">Teens</span><div class="sched-name">ティーンズ部門上映</div><div class="sched-venue">109シネマズ二子玉川</div></div></div>
+        <div class="schedule-item" onclick="showDetail(9)"><div class="schedule-time-col"><div class="sched-time-start">15:00</div><div class="sched-time-end">16:30</div></div><div style="flex:1;"><span class="sched-tag">Workshop</span><div class="sched-name">声優体験ワークショップ</div><div class="sched-venue">会場調整中</div></div></div>
+        <div class="schedule-item" onclick="showDetail(1)"><div class="schedule-time-col"><div class="sched-time-start">17:00</div><div class="sched-time-end">18:30</div></div><div style="flex:1;"><span class="sched-tag">Children</span><div class="sched-name">Wonderful Film Harmony 第2回</div><div class="sched-venue">せたがやイーグレットホール</div></div></div>
+        <div style="height:16px;"></div>
+      </div>
+    </div>
+    <div class="tab-bar">
+      <div class="tab-item tab-active" data-tab="home" onclick="switchTab('home')"><div class="tab-icon">⌂</div><div class="tab-label">ホーム</div></div>
+      <div class="tab-item" data-tab="search" onclick="switchTab('search')"><div class="tab-icon">◎</div><div class="tab-label">さがす</div></div>
+      <div class="tab-item" data-tab="map" onclick="switchTab('map')"><div class="tab-icon">⊕</div><div class="tab-label">マップ</div></div>
+      <div class="tab-item" data-tab="ticket" onclick="switchTab('ticket')"><div class="tab-icon">▣</div><div class="tab-label">チケット</div></div>
+    </div>
+  </div>
+
+  <!-- ========== QR ========== -->
+  <div class="screen" id="screen-qr">
+    <div class="scroll-area" style="background:#1A1A1A;">
+      <div class="status-bar" style="color:#F5F0E8;"><span class="status-time">9:41</span><span style="font-size:11px;color:#888;">● ● ●  WiFi  🔋</span></div>
+      <div class="back-header" style="background:#1A1A1A;border-bottom-color:#333;">
+        <div class="back-btn" style="background:#2A2A2A;border-color:#444;color:#FFF;" onclick="goBack()">←</div>
+        <div><div class="back-title" style="color:#F5F0E8;">チケット</div><div class="back-sub" style="color:#888;">入場QRコード</div></div>
+      </div>
+      <div class="qr-content">
+        <div class="qr-event-info"><div class="qr-event-tag">Children · ライブシネマ</div><div class="qr-event-title">Wonderful Film Harmony</div><div class="qr-event-meta">声優生吹き替え × フルオーケストラ上映</div></div>
+        <div class="qr-box"><div class="qr-inner"></div><div class="qr-corner tl"></div><div class="qr-corner tr"></div><div class="qr-corner bl"></div><div class="qr-corner br"></div><div class="qr-center">🎬</div></div>
+        <div style="font-size:12px;color:#888;text-align:center;">入場口でこの画面を提示してください</div>
+        <div class="qr-ticket-detail">
+          <div class="qr-detail-row"><div class="qr-detail-label">日時</div><div class="qr-detail-value">11/1（日）14:00〜</div></div>
+          <div class="qr-detail-row"><div class="qr-detail-label">開場</div><div class="qr-detail-value">13:30</div></div>
+          <div class="qr-detail-row"><div class="qr-detail-label">会場</div><div class="qr-detail-value">せたがやイーグレットホール</div></div>
+          <div class="qr-detail-row"><div class="qr-detail-label">種別</div><div class="qr-detail-value">親子チケット × 1</div></div>
+          <div class="qr-detail-row"><div class="qr-detail-label">金額</div><div class="qr-detail-value">¥3,500</div></div>
+        </div>
+      </div>
+    </div>
+    <div class="tab-bar">
+      <div class="tab-item" data-tab="home" onclick="switchTab('home')"><div class="tab-icon">⌂</div><div class="tab-label">ホーム</div></div>
+      <div class="tab-item" data-tab="search" onclick="switchTab('search')"><div class="tab-icon">◎</div><div class="tab-label">さがす</div></div>
+      <div class="tab-item" data-tab="map" onclick="switchTab('map')"><div class="tab-icon">⊕</div><div class="tab-label">マップ</div></div>
+      <div class="tab-item tab-active" data-tab="ticket" onclick="switchTab('ticket')"><div class="tab-icon">▣</div><div class="tab-label">チケット</div></div>
+    </div>
+  </div>
+
+  <!-- ========== SEARCH ========== -->
+  <div class="screen" id="screen-search">
+    <div class="scroll-area">
+      <div class="status-bar"><span class="status-time">9:41</span><span style="font-size:11px;color:#888;">● ● ●  WiFi  🔋</span></div>
+      <div class="search-header">
+        <div class="search-logo">KINEKO International Film Festival</div>
+        <div class="search-title"><span>さがす</span></div>
+      </div>
+      <div class="search-box"><div class="search-icon">🔍</div><input class="search-input" placeholder="作品名・ワークショップを検索" id="search-input" oninput="filterPrograms()"></div>
+      <div class="filter-section">
+        <div class="filter-strip" id="date-filters">
+          <div class="filter-chip active" onclick="setDate(this,'all')">すべての日程</div>
+          <div class="filter-chip" onclick="setDate(this,'10/30')">10/30 金</div>
+          <div class="filter-chip" onclick="setDate(this,'10/31')">10/31 土</div>
+          <div class="filter-chip" onclick="setDate(this,'11/1')">11/1 日</div>
+          <div class="filter-chip" onclick="setDate(this,'11/2')">11/2 月</div>
+          <div class="filter-chip" onclick="setDate(this,'11/3')">11/3 火祝</div>
+        </div>
+        <div class="filter-strip" id="cat-filters">
+          <div class="filter-chip cat-active" onclick="setCat(this,'all')">すべて</div>
+          <div class="filter-chip" onclick="setCat(this,'children')">Children</div>
+          <div class="filter-chip" onclick="setCat(this,'teens')">Teens</div>
+          <div class="filter-chip" onclick="setCat(this,'workshop')">Workshop</div>
+          <div class="filter-chip" onclick="setCat(this,'stage')">Stage</div>
+          <div class="filter-chip" onclick="setCat(this,'event')">Event</div>
+          <div class="filter-chip" onclick="setCat(this,'live')">ライブシネマ</div>
+        </div>
+      </div>
+      <div class="result-count" id="result-count"><span>12</span> 件のプログラム</div>
+      <div class="program-list" id="program-list"></div>
+      <div style="height:16px;"></div>
+    </div>
+    <div class="tab-bar">
+      <div class="tab-item" data-tab="home" onclick="switchTab('home')"><div class="tab-icon">⌂</div><div class="tab-label">ホーム</div></div>
+      <div class="tab-item tab-active" data-tab="search" onclick="switchTab('search')"><div class="tab-icon">◎</div><div class="tab-label">さがす</div></div>
+      <div class="tab-item" data-tab="map" onclick="switchTab('map')"><div class="tab-icon">⊕</div><div class="tab-label">マップ</div></div>
+      <div class="tab-item" data-tab="ticket" onclick="switchTab('ticket')"><div class="tab-icon">▣</div><div class="tab-label">チケット</div></div>
+    </div>
+  </div>
+
+  <!-- ========== DETAIL (shared) ========== -->
+  <div class="screen" id="screen-detail">
+    <div class="scroll-area">
+      <div class="status-bar"><span class="status-time">9:41</span><span style="font-size:11px;color:#888;">● ● ●  WiFi  🔋</span></div>
+      <div class="back-header">
+        <div class="back-btn" onclick="goBack()">←</div>
+        <div><div class="back-title">プログラム詳細</div><div class="back-sub">33. キネコ国際映画祭</div></div>
+      </div>
+      <div class="detail-hero" id="detail-hero"><div class="detail-hero-emoji" id="detail-emoji">🎬</div><div class="detail-hero-tag" id="detail-hero-tag">Children</div></div>
+      <div class="detail-body">
+        <div class="detail-title" id="detail-name"></div>
+        <div class="detail-subtitle" id="detail-subtitle"></div>
+        <div class="detail-grid">
+          <div class="detail-cell"><div class="detail-cell-label">日付</div><div class="detail-cell-value" id="detail-date"></div></div>
+          <div class="detail-cell"><div class="detail-cell-label">時間</div><div class="detail-cell-value" id="detail-time"></div></div>
+          <div class="detail-cell"><div class="detail-cell-label">料金</div><div class="detail-cell-value" id="detail-price"></div></div>
+          <div class="detail-cell"><div class="detail-cell-label">カテゴリ</div><div class="detail-cell-value" id="detail-cat"></div></div>
+          <div class="detail-cell full"><div class="detail-cell-label">会場</div><div class="detail-cell-value" id="detail-venue"></div></div>
+        </div>
+        <div class="detail-desc" id="detail-desc"></div>
+        <button class="detail-cta" id="detail-cta"></button>
+      </div>
+    </div>
+    <div class="tab-bar" id="detail-tabbar">
+      <div class="tab-item" data-tab="home" onclick="switchTab('home')"><div class="tab-icon">⌂</div><div class="tab-label">ホーム</div></div>
+      <div class="tab-item" data-tab="search" onclick="switchTab('search')"><div class="tab-icon">◎</div><div class="tab-label">さがす</div></div>
+      <div class="tab-item" data-tab="map" onclick="switchTab('map')"><div class="tab-icon">⊕</div><div class="tab-label">マップ</div></div>
+      <div class="tab-item" data-tab="ticket" onclick="switchTab('ticket')"><div class="tab-icon">▣</div><div class="tab-label">チケット</div></div>
+    </div>
+  </div>
+
+  <!-- ========== MAP ========== -->
+  <div class="screen" id="screen-map">
+    <div style="position:absolute;top:0;left:0;right:0;bottom:70px;overflow:hidden;background:#EFF6EE;">
+
+      <!-- Status bar overlay -->
+      <div style="position:absolute;top:0;left:0;right:0;z-index:20;background:rgba(245,240,220,0.95);backdrop-filter:blur(8px);">
+        <div class="status-bar"><span class="status-time">9:41</span><span style="font-size:11px;color:#888;">● ● ●  WiFi  🔋</span></div>
+      </div>
+
+      <!-- Map header -->
+      <div style="position:absolute;top:36px;left:0;right:0;z-index:20;padding:6px 16px 10px;background:rgba(245,240,220,0.95);backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:space-between;">
+        <div>
+          <div style="font-family:'Cormorant Garamond',serif;font-size:10px;letter-spacing:0.12em;color:#888;text-transform:uppercase;">KINEKO 33 · 会場マップ</div>
+          <div style="font-size:16px;font-weight:900;color:#1A1A1A;">二子玉川エリア <span style="color:#C0392B;font-size:12px;font-weight:700;">全7会場</span></div>
+        </div>
+        <div id="map-back-btn" onclick="resetMap()" style="display:none;width:32px;height:32px;border-radius:50%;background:#FFFFFF;border:2px solid #1A1A1A;align-items:center;justify-content:center;font-size:14px;cursor:pointer;box-shadow:2px 2px 0 #1A1A1A;">←</div>
+      </div>
+
+      <!-- SVG Map container (zoomable) -->
+      <div id="map-svg-wrapper" style="position:absolute;top:0;left:0;right:0;bottom:0;transition:transform 0.5s cubic-bezier(0.25,0.8,0.25,1);transform-origin:50% 40%;">
+        <svg viewBox="0 0 390 620" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:100%;display:block;">
+          <rect width="390" height="620" fill="#EFF6EE"/>
+          <!-- River -->
+          <path d="M0,460 Q80,440 160,455 Q240,470 320,458 Q360,452 390,460 L390,545 Q360,534 320,545 Q240,558 160,540 Q80,524 0,542Z" fill="#A8D4F0" opacity="0.8"/>
+          <text x="195" y="505" font-size="13" fill="#4A90D0" text-anchor="middle" font-family="sans-serif" font-weight="bold">多摩川</text>
+          <!-- Park -->
+          <ellipse cx="310" cy="490" rx="44" ry="20" fill="#7BC47A" opacity="0.55"/>
+          <text x="310" y="494" font-size="9" fill="#2D6A2D" text-anchor="middle" font-family="sans-serif">二子玉川公園</text>
+          <!-- Train line -->
+          <rect x="0" y="260" width="390" height="10" fill="#E74C3C" opacity="0.2"/>
+          <line x1="0" y1="265" x2="390" y2="265" stroke="#E74C3C" stroke-width="2.5" stroke-dasharray="14,7" opacity="0.55"/>
+          <!-- Main road 246 -->
+          <rect x="0" y="238" width="390" height="20" fill="#D8CCAA" stroke="#C0B490" stroke-width="0.5"/>
+          <text x="195" y="252" font-size="10" fill="#8A7A60" text-anchor="middle" font-family="sans-serif">国道246号</text>
+          <!-- Vertical roads -->
+          <rect x="68" y="0" width="14" height="460" fill="#D8CCAA" stroke="#C0B490" stroke-width="0.5"/>
+          <rect x="178" y="0" width="14" height="460" fill="#D8CCAA" stroke="#C0B490" stroke-width="0.5"/>
+          <rect x="293" y="0" width="12" height="460" fill="#D8CCAA" stroke="#C0B490" stroke-width="0.5"/>
+          <!-- Minor roads -->
+          <rect x="0" y="360" width="390" height="8" fill="#E0D5BE" opacity="0.6"/>
+          <rect x="0" y="420" width="293" height="8" fill="#E0D5BE" opacity="0.6"/>
+          <!-- Station -->
+          <rect x="92" y="272" width="86" height="30" rx="6" fill="#C0392B"/>
+          <text x="135" y="292" font-size="11" fill="white" text-anchor="middle" font-family="sans-serif" font-weight="bold">二子玉川駅</text>
+          <!-- RISE -->
+          <rect x="94" y="65" width="174" height="165" rx="8" fill="#F0E6C8" stroke="#B8A870" stroke-width="2"/>
+          <text x="181" y="90" font-size="11" fill="#7A6820" text-anchor="middle" font-family="sans-serif" font-weight="bold">二子玉川ライズ</text>
+          <line x1="181" y1="65" x2="181" y2="230" stroke="#D8CCAA" stroke-width="1.5" stroke-dasharray="4,3"/>
+          <text x="136" y="165" font-size="8" fill="#7A6820" text-anchor="middle" font-family="sans-serif" opacity="0.8">スタジオ＆ホール</text>
+          <text x="222" y="120" font-size="8" fill="#7A6820" text-anchor="middle" font-family="sans-serif" opacity="0.8">ガレリア</text>
+          <text x="181" y="210" font-size="8" fill="#7A6820" text-anchor="middle" font-family="sans-serif" opacity="0.8">中央広場</text>
+          <!-- 109 Cinemas -->
+          <rect x="196" y="302" width="92" height="56" rx="7" fill="#EBF5FB" stroke="#1A5276" stroke-width="2"/>
+          <text x="242" y="325" font-size="9" fill="#1A5276" text-anchor="middle" font-family="sans-serif" font-weight="bold">109シネマズ</text>
+          <text x="242" y="340" font-size="8" fill="#1A5276" text-anchor="middle" font-family="sans-serif">二子玉川</text>
+          <!-- Takashimaya -->
+          <rect x="306" y="278" width="80" height="70" rx="7" fill="#FEF9E7" stroke="#7D6608" stroke-width="2"/>
+          <text x="346" y="302" font-size="9" fill="#7D6608" text-anchor="middle" font-family="sans-serif" font-weight="bold">玉川高島屋</text>
+          <text x="346" y="316" font-size="8" fill="#7D6608" text-anchor="middle" font-family="sans-serif">S.C.</text>
+          <text x="346" y="330" font-size="7.5" fill="#7D6608" text-anchor="middle" font-family="sans-serif">ホワイトモール</text>
+          <!-- Eaglet Hall -->
+          <rect x="306" y="96" width="80" height="60" rx="7" fill="#F4ECF7" stroke="#6C3483" stroke-width="2"/>
+          <text x="346" y="118" font-size="9" fill="#6C3483" text-anchor="middle" font-family="sans-serif" font-weight="bold">世田谷区民会館</text>
+          <text x="346" y="132" font-size="8" fill="#6C3483" text-anchor="middle" font-family="sans-serif">イーグレット</text>
+          <text x="346" y="146" font-size="8" fill="#6C3483" text-anchor="middle" font-family="sans-serif">ホール</text>
+          <!-- I Love Theater -->
+          <rect x="6" y="288" width="62" height="48" rx="6" fill="#EAFAF1" stroke="#1E8449" stroke-width="2"/>
+          <text x="37" y="309" font-size="8" fill="#1E8449" text-anchor="middle" font-family="sans-serif" font-weight="bold">I LOVE</text>
+          <text x="37" y="323" font-size="8" fill="#1E8449" text-anchor="middle" font-family="sans-serif">THEATER</text>
+          <!-- Futako Beer -->
+          <rect x="6" y="350" width="62" height="44" rx="6" fill="#FDF2E9" stroke="#935116" stroke-width="2"/>
+          <text x="37" y="369" font-size="7.5" fill="#935116" text-anchor="middle" font-family="sans-serif" font-weight="bold">ふたこビール</text>
+          <text x="37" y="384" font-size="7.5" fill="#935116" text-anchor="middle" font-family="sans-serif">醸造所</text>
+          <!-- Walk paths -->
+          <path d="M174,260 Q181,245 181,230" stroke="#C0392B" stroke-width="2" stroke-dasharray="5,3" fill="none" opacity="0.45"/>
+          <path d="M196,302 Q185,280 181,230" stroke="#C9A84C" stroke-width="2" stroke-dasharray="5,3" fill="none" opacity="0.45"/>
+          <path d="M196,330 L242,330" stroke="#1A5276" stroke-width="2" stroke-dasharray="5,3" fill="none" opacity="0.45"/>
+          <!-- North -->
+          <circle cx="358" cy="38" r="17" fill="white" stroke="#1A1A1A" stroke-width="2"/>
+          <text x="358" y="44" font-size="13" fill="#1A1A1A" text-anchor="middle" font-family="sans-serif" font-weight="bold">N</text>
+          <!-- Scale -->
+          <line x1="10" y1="590" x2="70" y2="590" stroke="#888" stroke-width="2"/>
+          <line x1="10" y1="584" x2="10" y2="596" stroke="#888" stroke-width="2"/>
+          <line x1="70" y1="584" x2="70" y2="596" stroke="#888" stroke-width="2"/>
+          <text x="40" y="586" font-size="8" fill="#888" text-anchor="middle" font-family="sans-serif">300m</text>
+
+          <!-- PINS -->
+          <g id="pin-studio" onclick="zoomToVenue('studio')" style="cursor:pointer;">
+            <circle cx="136" cy="140" r="20" fill="#C0392B" stroke="white" stroke-width="3" filter="drop-shadow(0 2px 4px rgba(0,0,0,0.3))"/>
+            <text x="136" y="147" font-size="14" fill="white" text-anchor="middle" font-family="sans-serif" font-weight="bold">A</text>
+          </g>
+          <g id="pin-galleria" onclick="zoomToVenue('galleria')" style="cursor:pointer;">
+            <circle cx="222" cy="140" r="20" fill="#C9A84C" stroke="white" stroke-width="3" filter="drop-shadow(0 2px 4px rgba(0,0,0,0.3))"/>
+            <text x="222" y="147" font-size="14" fill="white" text-anchor="middle" font-family="sans-serif" font-weight="bold">B</text>
+          </g>
+          <g id="pin-cinema109" onclick="zoomToVenue('cinema109')" style="cursor:pointer;">
+            <circle cx="242" cy="330" r="20" fill="#1A5276" stroke="white" stroke-width="3" filter="drop-shadow(0 2px 4px rgba(0,0,0,0.3))"/>
+            <text x="242" y="337" font-size="14" fill="white" text-anchor="middle" font-family="sans-serif" font-weight="bold">C</text>
+          </g>
+          <g id="pin-takashimaya" onclick="zoomToVenue('takashimaya')" style="cursor:pointer;">
+            <circle cx="346" cy="313" r="20" fill="#7D6608" stroke="white" stroke-width="3" filter="drop-shadow(0 2px 4px rgba(0,0,0,0.3))"/>
+            <text x="346" y="320" font-size="14" fill="white" text-anchor="middle" font-family="sans-serif" font-weight="bold">D</text>
+          </g>
+          <g id="pin-eaglet" onclick="zoomToVenue('eaglet')" style="cursor:pointer;">
+            <circle cx="346" cy="126" r="20" fill="#6C3483" stroke="white" stroke-width="3" filter="drop-shadow(0 2px 4px rgba(0,0,0,0.3))"/>
+            <text x="346" y="133" font-size="14" fill="white" text-anchor="middle" font-family="sans-serif" font-weight="bold">E</text>
+          </g>
+          <g id="pin-ilovetheatre" onclick="zoomToVenue('ilovetheatre')" style="cursor:pointer;">
+            <circle cx="37" cy="312" r="20" fill="#1E8449" stroke="white" stroke-width="3" filter="drop-shadow(0 2px 4px rgba(0,0,0,0.3))"/>
+            <text x="37" y="319" font-size="14" fill="white" text-anchor="middle" font-family="sans-serif" font-weight="bold">F</text>
+          </g>
+          <g id="pin-futakobeer" onclick="zoomToVenue('futakobeer')" style="cursor:pointer;">
+            <circle cx="37" cy="372" r="20" fill="#935116" stroke="white" stroke-width="3" filter="drop-shadow(0 2px 4px rgba(0,0,0,0.3))"/>
+            <text x="37" y="379" font-size="14" fill="white" text-anchor="middle" font-family="sans-serif" font-weight="bold">G</text>
+          </g>
+        </svg>
+      </div>
+
+      <!-- Bottom sheet -->
+      <div id="map-bottom-sheet" style="position:absolute;bottom:-320px;left:0;right:0;z-index:30;transition:bottom 0.4s cubic-bezier(0.25,0.8,0.25,1);">
+        <div style="background:#F5F0DC;border-radius:20px 20px 0 0;border-top:2px solid #1A1A1A;box-shadow:0 -6px 30px rgba(0,0,0,0.15);padding:14px 16px 24px;">
+          <div style="width:40px;height:4px;background:#CCC;border-radius:2px;margin:0 auto 14px;"></div>
+          <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;">
+            <div id="sheet-pin" style="width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:900;color:white;flex-shrink:0;"></div>
+            <div>
+              <div id="sheet-venue-name" style="font-size:15px;font-weight:900;color:#1A1A1A;line-height:1.3;"></div>
+              <div id="sheet-venue-address" style="font-size:11px;color:#888;margin-top:2px;"></div>
+            </div>
+          </div>
+          <div id="sheet-program-scroll" style="display:flex;gap:10px;overflow-x:auto;scrollbar-width:none;padding-bottom:4px;"></div>
+        </div>
+      </div>
+
+    </div>
+    <div class="tab-bar">
+      <div class="tab-item" data-tab="home" onclick="switchTab('home')"><div class="tab-icon">⌂</div><div class="tab-label">ホーム</div></div>
+      <div class="tab-item" data-tab="search" onclick="switchTab('search')"><div class="tab-icon">◎</div><div class="tab-label">さがす</div></div>
+      <div class="tab-item tab-active" data-tab="map" onclick="switchTab('map')"><div class="tab-icon">⊕</div><div class="tab-label">マップ</div></div>
+      <div class="tab-item" data-tab="ticket" onclick="switchTab('ticket')"><div class="tab-icon">▣</div><div class="tab-label">チケット</div></div>
+    </div>
+  </div>
+
+  <!-- ========== TICKET TAB ========== -->
+  <div class="screen" id="screen-ticket">
+    <div class="scroll-area" style="background:#1A1A1A;">
+      <div class="status-bar" style="color:#F5F0E8;"><span class="status-time">9:41</span><span style="font-size:11px;color:#888;">● ● ●  WiFi  🔋</span></div>
+      <div style="padding:8px 24px 20px;">
+        <div style="font-family:'Cormorant Garamond',serif;font-size:11px;letter-spacing:0.12em;color:#888;text-transform:uppercase;margin-bottom:2px;">KINEKO International Film Festival</div>
+        <div style="font-size:22px;font-weight:900;color:#F5F0E8;">マイチケット</div>
+      </div>
+      <div style="padding:0 24px 12px;font-size:11px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:#888;">購入済み（1枚）</div>
+      <div style="margin:0 24px 16px;border-radius:16px;background:#2A2A2A;border:1px solid #333;overflow:hidden;cursor:pointer;" onclick="showQR()">
+        <div style="height:100px;background:linear-gradient(135deg,#1a1200,#3d2e00);position:relative;display:flex;align-items:flex-end;justify-content:space-between;padding:12px 16px;">
+          <span style="content:'♪';position:absolute;top:50%;left:50%;transform:translate(-50%,-60%);font-size:32px;color:rgba(201,168,76,0.4);">♪</span>
+          <span style="background:#C0392B;color:#FFF;font-size:10px;font-weight:700;padding:4px 10px;border-radius:100px;position:relative;">Children · ライブシネマ</span>
+          <span style="background:rgba(255,255,255,0.15);border:1px solid rgba(255,255,255,0.4);color:#FFF;font-size:11px;font-weight:700;padding:4px 10px;border-radius:100px;">¥3,500</span>
+        </div>
+        <div style="padding:14px 16px;">
+          <div style="font-size:12px;font-weight:700;color:#C0392B;margin-bottom:4px;">11/1（日）14:00〜</div>
+          <div style="font-family:'Cormorant Garamond',serif;font-size:20px;font-style:italic;color:#F5F0E8;margin-bottom:4px;">Wonderful Film Harmony</div>
+          <div style="font-size:12px;color:#888;margin-bottom:14px;">せたがやイーグレットホール</div>
+          <div style="background:#C0392B;color:#FFF;text-align:center;padding:10px;border-radius:10px;font-size:13px;font-weight:700;">QRコードを表示する</div>
+        </div>
+      </div>
+    </div>
+    <div class="tab-bar">
+      <div class="tab-item" data-tab="home" onclick="switchTab('home')"><div class="tab-icon">⌂</div><div class="tab-label">ホーム</div></div>
+      <div class="tab-item" data-tab="search" onclick="switchTab('search')"><div class="tab-icon">◎</div><div class="tab-label">さがす</div></div>
+      <div class="tab-item" data-tab="map" onclick="switchTab('map')"><div class="tab-icon">⊕</div><div class="tab-label">マップ</div></div>
+      <div class="tab-item tab-active" data-tab="ticket" onclick="switchTab('ticket')"><div class="tab-icon">▣</div><div class="tab-label">チケット</div></div>
+    </div>
+  </div>
+
+
+  <!-- ========== PURCHASE: 枚数選択 ========== -->
+  <div class="screen" id="screen-purchase-qty">
+    <div class="scroll-area">
+      <div class="status-bar"><span class="status-time">9:41</span><span style="font-size:11px;color:#888;">● ● ●  WiFi  🔋</span></div>
+      <div class="back-header">
+        <div class="back-btn" onclick="goBack()">←</div>
+        <div><div class="back-title">チケット購入</div><div class="back-sub">Step 1 / 3 — 枚数選択</div></div>
+      </div>
+      <!-- Progress bar -->
+      <div style="padding:12px 24px 0;">
+        <div style="display:flex;gap:4px;">
+          <div style="flex:1;height:4px;background:#C0392B;border-radius:2px;"></div>
+          <div style="flex:1;height:4px;background:#DDD8C0;border-radius:2px;"></div>
+          <div style="flex:1;height:4px;background:#DDD8C0;border-radius:2px;"></div>
+        </div>
+      </div>
+      <!-- Event summary card -->
+      <div style="margin:16px 24px;padding:14px 16px;background:#FFFFFF;border:2px solid #1A1A1A;border-radius:14px;box-shadow:3px 3px 0 #1A1A1A;">
+        <div style="display:flex;gap:12px;align-items:center;">
+          <div style="width:48px;height:48px;border-radius:10px;background:linear-gradient(135deg,#1a1200,#3d2e00);display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0;">🎻</div>
+          <div>
+            <div id="qty-event-name" style="font-size:14px;font-weight:700;color:#1A1A1A;line-height:1.3;">Wonderful Film Harmony</div>
+            <div style="font-size:11px;color:#888;margin-top:2px;">11/1（日）14:00〜 / せたがやイーグレットホール</div>
+          </div>
+        </div>
+      </div>
+      <!-- Ticket types -->
+      <div style="padding:0 24px;">
+        <div style="font-size:11px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:#888;margin-bottom:12px;">チケット種別</div>
+        <!-- 親子チケット -->
+        <div style="background:#FFFFFF;border:2px solid #1A1A1A;border-radius:14px;padding:16px;margin-bottom:10px;box-shadow:3px 3px 0 #1A1A1A;">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <div>
+              <div style="font-size:14px;font-weight:700;color:#1A1A1A;">親子チケット</div>
+              <div style="font-size:11px;color:#888;margin-top:2px;">大人1名＋子ども1名</div>
+            </div>
+            <div style="font-size:16px;font-weight:900;color:#C0392B;">¥3,500</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:14px;margin-top:14px;justify-content:flex-end;">
+            <div onclick="changeQty('parent',-1)" style="width:32px;height:32px;border-radius:50%;border:2px solid #1A1A1A;display:flex;align-items:center;justify-content:center;font-size:18px;cursor:pointer;font-weight:700;">−</div>
+            <div id="qty-parent" style="font-size:20px;font-weight:900;color:#1A1A1A;min-width:20px;text-align:center;">0</div>
+            <div onclick="changeQty('parent',1)" style="width:32px;height:32px;border-radius:50%;background:#1A1A1A;border:2px solid #1A1A1A;display:flex;align-items:center;justify-content:center;font-size:18px;cursor:pointer;font-weight:700;color:white;">+</div>
+          </div>
+        </div>
+        <!-- 子どもチケット -->
+        <div style="background:#FFFFFF;border:2px solid #1A1A1A;border-radius:14px;padding:16px;margin-bottom:10px;box-shadow:3px 3px 0 #1A1A1A;">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <div>
+              <div style="font-size:14px;font-weight:700;color:#1A1A1A;">子どもチケット</div>
+              <div style="font-size:11px;color:#888;margin-top:2px;">3〜17歳</div>
+            </div>
+            <div style="font-size:16px;font-weight:900;color:#C0392B;">¥1,500</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:14px;margin-top:14px;justify-content:flex-end;">
+            <div onclick="changeQty('child',-1)" style="width:32px;height:32px;border-radius:50%;border:2px solid #1A1A1A;display:flex;align-items:center;justify-content:center;font-size:18px;cursor:pointer;font-weight:700;">−</div>
+            <div id="qty-child" style="font-size:20px;font-weight:900;color:#1A1A1A;min-width:20px;text-align:center;">0</div>
+            <div onclick="changeQty('child',1)" style="width:32px;height:32px;border-radius:50%;background:#1A1A1A;border:2px solid #1A1A1A;display:flex;align-items:center;justify-content:center;font-size:18px;cursor:pointer;font-weight:700;color:white;">+</div>
+          </div>
+        </div>
+        <!-- 大人チケット -->
+        <div style="background:#FFFFFF;border:2px solid #1A1A1A;border-radius:14px;padding:16px;margin-bottom:24px;box-shadow:3px 3px 0 #1A1A1A;">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <div>
+              <div style="font-size:14px;font-weight:700;color:#1A1A1A;">大人チケット</div>
+              <div style="font-size:11px;color:#888;margin-top:2px;">18歳以上</div>
+            </div>
+            <div style="font-size:16px;font-weight:900;color:#C0392B;">¥3,000</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:14px;margin-top:14px;justify-content:flex-end;">
+            <div onclick="changeQty('adult',-1)" style="width:32px;height:32px;border-radius:50%;border:2px solid #1A1A1A;display:flex;align-items:center;justify-content:center;font-size:18px;cursor:pointer;font-weight:700;">−</div>
+            <div id="qty-adult" style="font-size:20px;font-weight:900;color:#1A1A1A;min-width:20px;text-align:center;">0</div>
+            <div onclick="changeQty('adult',1)" style="width:32px;height:32px;border-radius:50%;background:#1A1A1A;border:2px solid #1A1A1A;display:flex;align-items:center;justify-content:center;font-size:18px;cursor:pointer;font-weight:700;color:white;">+</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <!-- Bottom total + CTA -->
+    <div style="position:absolute;bottom:70px;left:0;right:0;background:#F5F0DC;border-top:1px solid #DDD8C0;padding:12px 24px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <div style="font-size:13px;color:#888;">合計</div>
+        <div id="qty-total" style="font-size:20px;font-weight:900;color:#C0392B;">¥0</div>
+      </div>
+      <button onclick="goPurchaseSeat()" id="qty-next-btn" style="width:100%;padding:14px;background:#DDD8C0;color:#888;border:2px solid #DDD8C0;border-radius:12px;font-size:15px;font-weight:700;cursor:not-allowed;font-family:'Noto Sans JP',sans-serif;" disabled>次へ — 座席を選ぶ</button>
+    </div>
+    <div class="tab-bar">
+      <div class="tab-item" data-tab="home" onclick="switchTab('home')"><div class="tab-icon">⌂</div><div class="tab-label">ホーム</div></div>
+      <div class="tab-item tab-active" data-tab="search" onclick="switchTab('search')"><div class="tab-icon">◎</div><div class="tab-label">さがす</div></div>
+      <div class="tab-item" data-tab="map" onclick="switchTab('map')"><div class="tab-icon">⊕</div><div class="tab-label">マップ</div></div>
+      <div class="tab-item" data-tab="ticket" onclick="switchTab('ticket')"><div class="tab-icon">▣</div><div class="tab-label">チケット</div></div>
+    </div>
+  </div>
+
+  <!-- ========== PURCHASE: 座席選択 ========== -->
+  <div class="screen" id="screen-purchase-seat">
+    <div class="scroll-area">
+      <div class="status-bar"><span class="status-time">9:41</span><span style="font-size:11px;color:#888;">● ● ●  WiFi  🔋</span></div>
+      <div class="back-header">
+        <div class="back-btn" onclick="goBack()">←</div>
+        <div><div class="back-title">座席を選ぶ</div><div class="back-sub">Step 2 / 3 — 座席選択</div></div>
+      </div>
+      <div style="padding:12px 24px 0;">
+        <div style="display:flex;gap:4px;">
+          <div style="flex:1;height:4px;background:#C0392B;border-radius:2px;"></div>
+          <div style="flex:1;height:4px;background:#C0392B;border-radius:2px;"></div>
+          <div style="flex:1;height:4px;background:#DDD8C0;border-radius:2px;"></div>
+        </div>
+      </div>
+      <!-- Stage indicator -->
+      <div style="margin:16px 24px 12px;padding:10px;background:#1A1A1A;border-radius:10px;text-align:center;font-size:12px;font-weight:700;color:#F5F0E8;letter-spacing:0.1em;">S T A G E</div>
+      <!-- Seat grid -->
+      <div style="padding:0 16px;margin-bottom:16px;" id="seat-grid"></div>
+      <!-- Legend -->
+      <div style="padding:0 24px 16px;display:flex;gap:16px;flex-wrap:wrap;">
+        <div style="display:flex;align-items:center;gap:6px;font-size:11px;color:#888;"><div style="width:16px;height:16px;border-radius:4px;background:#F5F0DC;border:1.5px solid #1A1A1A;"></div>空席</div>
+        <div style="display:flex;align-items:center;gap:6px;font-size:11px;color:#888;"><div style="width:16px;height:16px;border-radius:4px;background:#C0392B;"></div>選択中</div>
+        <div style="display:flex;align-items:center;gap:6px;font-size:11px;color:#888;"><div style="width:16px;height:16px;border-radius:4px;background:#DDD8C0;"></div>満席</div>
+      </div>
+    </div>
+    <div style="position:absolute;bottom:70px;left:0;right:0;background:#F5F0DC;border-top:1px solid #DDD8C0;padding:12px 24px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <div style="font-size:13px;color:#888;">選択中の座席</div>
+        <div id="seat-selected-label" style="font-size:13px;font-weight:700;color:#1A1A1A;">なし</div>
+      </div>
+      <button onclick="goPurchasePayment()" id="seat-next-btn" style="width:100%;padding:14px;background:#DDD8C0;color:#888;border:2px solid #DDD8C0;border-radius:12px;font-size:15px;font-weight:700;cursor:not-allowed;font-family:'Noto Sans JP',sans-serif;" disabled>次へ — お支払い</button>
+    </div>
+    <div class="tab-bar">
+      <div class="tab-item" data-tab="home" onclick="switchTab('home')"><div class="tab-icon">⌂</div><div class="tab-label">ホーム</div></div>
+      <div class="tab-item tab-active" data-tab="search" onclick="switchTab('search')"><div class="tab-icon">◎</div><div class="tab-label">さがす</div></div>
+      <div class="tab-item" data-tab="map" onclick="switchTab('map')"><div class="tab-icon">⊕</div><div class="tab-label">マップ</div></div>
+      <div class="tab-item" data-tab="ticket" onclick="switchTab('ticket')"><div class="tab-icon">▣</div><div class="tab-label">チケット</div></div>
+    </div>
+  </div>
+
+  <!-- ========== PURCHASE: 決済 ========== -->
+  <div class="screen" id="screen-purchase-payment">
+    <div class="scroll-area">
+      <div class="status-bar"><span class="status-time">9:41</span><span style="font-size:11px;color:#888;">● ● ●  WiFi  🔋</span></div>
+      <div class="back-header">
+        <div class="back-btn" onclick="goBack()">←</div>
+        <div><div class="back-title">お支払い</div><div class="back-sub">Step 3 / 3 — 決済</div></div>
+      </div>
+      <div style="padding:12px 24px 0;">
+        <div style="display:flex;gap:4px;">
+          <div style="flex:1;height:4px;background:#C0392B;border-radius:2px;"></div>
+          <div style="flex:1;height:4px;background:#C0392B;border-radius:2px;"></div>
+          <div style="flex:1;height:4px;background:#C0392B;border-radius:2px;"></div>
+        </div>
+      </div>
+      <!-- Order summary -->
+      <div style="margin:16px 24px 0;">
+        <div style="font-size:11px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:#888;margin-bottom:10px;">購入内容</div>
+        <div style="background:#FFFFFF;border:2px solid #1A1A1A;border-radius:14px;padding:16px;box-shadow:3px 3px 0 #1A1A1A;margin-bottom:16px;">
+          <div style="font-size:14px;font-weight:700;color:#1A1A1A;margin-bottom:4px;">Wonderful Film Harmony</div>
+          <div style="font-size:12px;color:#888;margin-bottom:12px;">11/1（日）14:00〜 / せたがやイーグレットホール</div>
+          <div id="payment-summary-rows" style="border-top:1px solid #F0EBE0;padding-top:10px;"></div>
+          <div style="display:flex;justify-content:space-between;align-items:center;padding-top:10px;margin-top:8px;border-top:2px solid #1A1A1A;">
+            <div style="font-size:13px;font-weight:700;color:#1A1A1A;">合計</div>
+            <div id="payment-total" style="font-size:20px;font-weight:900;color:#C0392B;">¥3,500</div>
+          </div>
+        </div>
+        <!-- Apple Pay / Card -->
+        <div style="font-size:11px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:#888;margin-bottom:10px;">お支払い方法</div>
+        <div style="display:flex;flex-direction:column;gap:10px;margin-bottom:16px;">
+          <div id="pay-apple" onclick="selectPayment('apple')" style="background:#FFFFFF;border:2px solid #1A1A1A;border-radius:14px;padding:14px 16px;box-shadow:3px 3px 0 #1A1A1A;cursor:pointer;display:flex;align-items:center;gap:12px;">
+            <div style="width:36px;height:36px;border-radius:8px;background:#1A1A1A;display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0;"></div>
+            <div>
+              <div style="font-size:14px;font-weight:700;color:#1A1A1A;">Apple Pay</div>
+              <div style="font-size:11px;color:#888;">Touch IDで素早く決済</div>
+            </div>
+            <div id="pay-apple-check" style="margin-left:auto;width:22px;height:22px;border-radius:50%;background:#C0392B;display:none;align-items:center;justify-content:center;font-size:12px;color:white;font-weight:700;">✓</div>
+          </div>
+          <div id="pay-card" onclick="selectPayment('card')" style="background:#FFFFFF;border:2px solid #1A1A1A;border-radius:14px;padding:14px 16px;box-shadow:3px 3px 0 #1A1A1A;cursor:pointer;display:flex;align-items:center;gap:12px;">
+            <div style="width:36px;height:36px;border-radius:8px;background:#F5F0DC;border:1.5px solid #1A1A1A;display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0;">💳</div>
+            <div>
+              <div style="font-size:14px;font-weight:700;color:#1A1A1A;">クレジットカード</div>
+              <div style="font-size:11px;color:#888;">Visa / Mastercard / JCB</div>
+            </div>
+            <div id="pay-card-check" style="margin-left:auto;width:22px;height:22px;border-radius:50%;background:#C0392B;display:none;align-items:center;justify-content:center;font-size:12px;color:white;font-weight:700;">✓</div>
+          </div>
+        </div>
+        <!-- Card form (shown when card selected) -->
+        <div id="card-form" style="display:none;background:#FFFFFF;border:2px solid #1A1A1A;border-radius:14px;padding:16px;box-shadow:3px 3px 0 #1A1A1A;margin-bottom:16px;">
+          <div style="margin-bottom:12px;">
+            <div style="font-size:11px;font-weight:700;color:#888;margin-bottom:6px;text-transform:uppercase;letter-spacing:0.08em;">カード番号</div>
+            <div style="background:#F5F0DC;border:1.5px solid #DDD8C0;border-radius:8px;padding:10px 12px;font-size:14px;color:#1A1A1A;letter-spacing:0.1em;">4242  4242  4242  4242</div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+            <div>
+              <div style="font-size:11px;font-weight:700;color:#888;margin-bottom:6px;text-transform:uppercase;letter-spacing:0.08em;">有効期限</div>
+              <div style="background:#F5F0DC;border:1.5px solid #DDD8C0;border-radius:8px;padding:10px 12px;font-size:14px;color:#1A1A1A;">12 / 26</div>
+            </div>
+            <div>
+              <div style="font-size:11px;font-weight:700;color:#888;margin-bottom:6px;text-transform:uppercase;letter-spacing:0.08em;">CVV</div>
+              <div style="background:#F5F0DC;border:1.5px solid #DDD8C0;border-radius:8px;padding:10px 12px;font-size:14px;color:#1A1A1A;">•••</div>
+            </div>
+          </div>
+        </div>
+        <div style="height:8px;"></div>
+      </div>
+    </div>
+    <div style="position:absolute;bottom:70px;left:0;right:0;background:#F5F0DC;border-top:1px solid #DDD8C0;padding:12px 24px;">
+      <button onclick="goPurchaseComplete()" id="pay-btn" style="width:100%;padding:14px;background:#DDD8C0;color:#888;border:2px solid #DDD8C0;border-radius:12px;font-size:15px;font-weight:700;cursor:not-allowed;font-family:'Noto Sans JP',sans-serif;" disabled>購入を確定する</button>
+    </div>
+    <div class="tab-bar">
+      <div class="tab-item" data-tab="home" onclick="switchTab('home')"><div class="tab-icon">⌂</div><div class="tab-label">ホーム</div></div>
+      <div class="tab-item tab-active" data-tab="search" onclick="switchTab('search')"><div class="tab-icon">◎</div><div class="tab-label">さがす</div></div>
+      <div class="tab-item" data-tab="map" onclick="switchTab('map')"><div class="tab-icon">⊕</div><div class="tab-label">マップ</div></div>
+      <div class="tab-item" data-tab="ticket" onclick="switchTab('ticket')"><div class="tab-icon">▣</div><div class="tab-label">チケット</div></div>
+    </div>
+  </div>
+
+  <!-- ========== PURCHASE: 完了 ========== -->
+  <div class="screen" id="screen-purchase-complete">
+    <div class="scroll-area" style="display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:40px 32px;">
+      <!-- Success animation area -->
+      <div style="width:100px;height:100px;border-radius:50%;background:#F5F0DC;border:3px solid #C0392B;display:flex;align-items:center;justify-content:center;font-size:48px;margin-bottom:24px;box-shadow:4px 4px 0 #1A1A1A;">🎟</div>
+      <div style="font-size:24px;font-weight:900;color:#1A1A1A;margin-bottom:8px;">購入完了！</div>
+      <div style="font-family:'Cormorant Garamond',serif;font-size:16px;font-style:italic;color:#888;margin-bottom:32px;">チケットが発行されました</div>
+      <!-- Ticket card -->
+      <div style="width:100%;background:#FFFFFF;border:2px solid #1A1A1A;border-radius:16px;overflow:hidden;box-shadow:4px 4px 0 #1A1A1A;margin-bottom:24px;">
+        <div style="height:80px;background:linear-gradient(135deg,#1a1200,#3d2e00);display:flex;align-items:center;justify-content:center;font-size:36px;position:relative;">
+          🎻
+          <div style="position:absolute;bottom:10px;left:14px;background:#C0392B;color:#FFF;font-size:9px;font-weight:700;padding:3px 8px;border-radius:100px;text-transform:uppercase;">Children · ライブシネマ</div>
+        </div>
+        <div style="padding:14px 16px;">
+          <div style="font-family:'Cormorant Garamond',serif;font-size:20px;font-style:italic;color:#1A1A1A;margin-bottom:4px;">Wonderful Film Harmony</div>
+          <div style="font-size:11px;color:#888;margin-bottom:14px;">声優生吹き替え × フルオーケストラ上映</div>
+          <div style="height:1px;background:repeating-linear-gradient(90deg,#DDD8C0 0px,#DDD8C0 6px,transparent 6px,transparent 12px);margin:0 -16px 14px;"></div>
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <div style="font-size:12px;color:#888;">11/1（日）14:00〜<br>せたがやイーグレットホール</div>
+            <button onclick="showQR()" style="background:#1A1A1A;color:#FFFFFF;border:none;border-radius:10px;padding:10px 16px;font-size:13px;font-weight:700;cursor:pointer;font-family:'Noto Sans JP',sans-serif;">QR表示</button>
+          </div>
+        </div>
+      </div>
+      <button onclick="switchTab('home')" style="width:100%;padding:14px;background:#F5F0DC;color:#1A1A1A;border:2px solid #1A1A1A;border-radius:12px;font-size:15px;font-weight:700;cursor:pointer;font-family:'Noto Sans JP',sans-serif;box-shadow:3px 3px 0 #1A1A1A;">ホームに戻る</button>
+    </div>
+    <div class="tab-bar">
+      <div class="tab-item" data-tab="home" onclick="switchTab('home')"><div class="tab-icon">⌂</div><div class="tab-label">ホーム</div></div>
+      <div class="tab-item" data-tab="search" onclick="switchTab('search')"><div class="tab-icon">◎</div><div class="tab-label">さがす</div></div>
+      <div class="tab-item" data-tab="map" onclick="switchTab('map')"><div class="tab-icon">⊕</div><div class="tab-label">マップ</div></div>
+      <div class="tab-item tab-active" data-tab="ticket" onclick="switchTab('ticket')"><div class="tab-icon">▣</div><div class="tab-label">チケット</div></div>
+    </div>
+  </div>
+
+</div><!-- phone-frame -->
+
+<script>
+// ===== DATA =====
+const programs = [
+  {id:1,name:'Wonderful Film Harmony',sub:'声優生吹き替え × フルオーケストラ上映',cat:'live',dates:['11/1'],time:'14:00 – 15:30',venue:'せたがやイーグレットホール',price:'¥3,500〜',emoji:'🎻',desc:'世界初の声優生吹き替え×フルオーケストラによる映画上映企画。世田谷フィルハーモニー管弦楽団とタイアップし、映画音楽を生演奏。子どもたちによる効果音演出も。14:00と17:00の2回公演。',free:false},
+  {id:2,name:'Wonderful Film Harmony 第2回',sub:'声優生吹き替え × フルオーケストラ上映',cat:'live',dates:['11/1'],time:'17:00 – 18:30',venue:'せたがやイーグレットホール',price:'¥3,500〜',emoji:'🎻',desc:'Wonderful Film Harmonyの第2回公演。開場16:30。親子チケット¥3,500、子ども¥1,500、大人¥3,000。',free:false},
+  {id:3,name:'スウェーデンフォーカス上映',sub:'Sweden Focus — Long & Short Films',cat:'children',dates:['10/31','11/1','11/2'],time:'11:00 – 12:30',venue:'ライズ スタジオ＆ホール',price:'¥1,500〜',emoji:'🎬',desc:'スウェーデン大使館後援。北欧の豊かな自然や多様性を背景に制作されたスウェーデン映画を特集。長編3作品・短編6作品を予定。BUFFマルメ映画祭、スウェーデン映画協会とのタイアップ。',free:false},
+  {id:4,name:'チルドレン部門コンペ上映',sub:'Children Competition',cat:'children',dates:['10/31','11/1','11/2','11/3'],time:'各回異なる',venue:'109シネマズ / ライズ スタジオ',price:'¥1,500〜',emoji:'🎬',desc:'世界中から集まったチルドレン向けコンペティション作品を上映。小学4〜6年生のキネコ審査員がグランプリを選定。',free:false},
+  {id:5,name:'ティーンズ部門コンペ上映',sub:'Teens Competition',cat:'teens',dates:['10/31','11/1','11/2','11/3'],time:'14:30 – 16:00',venue:'109シネマズ二子玉川',price:'¥1,500〜',emoji:'🎬',desc:'新しい自分を発見するティーン映画を上映。中高生のティーンズ審査員がグランプリを選定。ドキュメンタリー部門も含む。',free:false},
+  {id:6,name:'ドキュメンタリー部門上映',sub:'Documentary Competition',cat:'teens',dates:['11/1','11/2'],time:'13:00 – 14:30',venue:'玉川高島屋 ホワイトモール',price:'¥1,500〜',emoji:'🎥',desc:'社会問題に切り込んだドキュメンタリー作品を上映するコンペティション部門。',free:false},
+  {id:7,name:'キネコマルシェ',sub:'KINEKO Marche',cat:'event',dates:['10/31','11/1','11/2','11/3'],time:'10:00 – 17:00',venue:'ライズ中央広場',price:'¥無料',emoji:'🎨',desc:'レッドカーペットを囲む協賛企業のワークショップブース。工作・体験・食など親子で楽しめるお祭りエリア。2025年度は3日間で17,600人が来場。',free:true},
+  {id:8,name:'キネコゴールドステージ',sub:'KINEKO Gold Stage',cat:'stage',dates:['10/31','11/1'],time:'13:00 – 15:00',venue:'ライズ ガレリア',price:'¥無料',emoji:'🎤',desc:'ダンス・音楽・バラエティ豊かなアーティストをラインナップ予定。2025年度は3日間で26,500人が来場したガレリアにて開催。',free:true},
+  {id:9,name:'声優体験ワークショップ',sub:'Voice Acting Workshop',cat:'workshop',dates:['11/1','11/2'],time:'15:00 – 16:30',venue:'会場調整中',price:'¥無料',emoji:'🎭',desc:'小学生からシニアまで参加できる声優体験ワークショップ。来場者の前でパフォーマンスを発表するステージ形式。',free:true},
+  {id:10,name:'クリエイティブワークショップ',sub:'Creative Workshop',cat:'workshop',dates:['10/31','11/1','11/2'],time:'11:00 – 13:00',venue:'会場調整中',price:'¥無料',emoji:'✏️',desc:'世界で活躍するクリエイターによるワークショップ。講師候補：サミラ・ザイバット（ベルギー）。',free:true},
+  {id:11,name:'オープニングセレモニー',sub:'Opening Ceremony',cat:'event',dates:['10/30'],time:'16:00 – 17:30',venue:'せたがやイーグレットホール',price:'招待制',emoji:'🎊',desc:'小編成オーケストラシネマ、ABBA「マンマミーア」など。ピスタチオさん参加予定。33回目のキネコ国際映画祭の幕開けを飾るセレモニー。',free:false},
+  {id:12,name:'映画制作マーケット',sub:'Film Market',cat:'event',dates:['10/31','11/1','11/2'],time:'10:00 – 17:00',venue:'会場調整中',price:'¥無料',emoji:'🎞️',desc:'映画制作者・俳優・声優とのイベント企画。子どもたちの感性を刺激する映画制作者によるマーケット。',free:true},
+];
+
+const catLabel = {children:'Children',teens:'Teens',workshop:'Workshop',stage:'Stage',event:'Event',live:'ライブシネマ'};
+const heroColors = {children:'linear-gradient(135deg,#1a1a2e,#2d3561)',teens:'linear-gradient(135deg,#1e0e2e,#3d1a61)',workshop:'linear-gradient(135deg,#1a2e1a,#2a4a2a)',stage:'linear-gradient(135deg,#2e2500,#4a3d00)',event:'linear-gradient(135deg,#2e1a1a,#4a2a2a)',live:'linear-gradient(135deg,#1a1200,#3d2e00)'};
+
+// ===== NAVIGATION =====
+let screenHistory = [];
+let currentTab = 'home';
+
+function switchTab(tab) {
+  currentTab = tab;
+  screenHistory = [];
+  const tabToScreen = { home:'screen-home', search:'screen-search', map:'screen-map', ticket:'screen-ticket' };
+  showScreen(tabToScreen[tab]);
+}
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  const s = document.getElementById(id);
+  const sa = s.querySelector('.scroll-area');
+  if (sa) sa.scrollTop = 0;
+}
+
+function pushScreen(id) {
+  const current = document.querySelector('.screen.active');
+  screenHistory.push(current.id);
+  showScreen(id);
+}
+
+function goBack() {
+  if (screenHistory.length === 0) return;
+  showScreen(screenHistory.pop());
+}
+
+function showSchedule(date, label) {
+  document.getElementById('schedule-title').textContent = `${date}（${label}）のスケジュール`;
+  pushScreen('screen-schedule');
+}
+
+function showQR() {
+  pushScreen('screen-qr');
+}
+
+function showDetail(id) {
+  const p = programs.find(x => x.id === id);
+  if (!p) return;
+  document.getElementById('detail-hero').style.background = heroColors[p.cat] || heroColors.children;
+  document.getElementById('detail-emoji').textContent = p.emoji;
+  document.getElementById('detail-hero-tag').textContent = catLabel[p.cat];
+  document.getElementById('detail-name').textContent = p.name;
+  document.getElementById('detail-subtitle').textContent = p.sub;
+  document.getElementById('detail-date').textContent = p.dates.join(' / ');
+  document.getElementById('detail-time').textContent = p.time;
+  document.getElementById('detail-price').textContent = p.price;
+  document.getElementById('detail-cat').textContent = catLabel[p.cat];
+  document.getElementById('detail-venue').textContent = p.venue;
+  document.getElementById('detail-desc').textContent = p.desc;
+  const cta = document.getElementById('detail-cta');
+  cta.textContent = p.free ? '詳細・アクセスを見る' : 'チケットを購入する';
+  cta.className = 'detail-cta ' + (p.free ? 'free' : 'paid');
+  if (!p.free) cta.onclick = () => startPurchase(p.name);
+  else cta.onclick = null;
+  pushScreen('screen-detail');
+}
+
+// ===== SEARCH FILTERS =====
+let activeDate = 'all', activeCat = 'all';
+
+function setDate(el, val) {
+  document.querySelectorAll('#date-filters .filter-chip').forEach(c => c.classList.remove('active'));
+  el.classList.add('active');
+  activeDate = val;
+  filterPrograms();
+}
+function setCat(el, val) {
+  document.querySelectorAll('#cat-filters .filter-chip').forEach(c => c.classList.remove('cat-active'));
+  el.classList.add('cat-active');
+  activeCat = val;
+  filterPrograms();
+}
+function filterPrograms() {
+  const q = document.getElementById('search-input').value.toLowerCase();
+  const filtered = programs.filter(p => {
+    const dateOk = activeDate === 'all' || p.dates.includes(activeDate);
+    const catOk = activeCat === 'all' || p.cat === activeCat;
+    const searchOk = !q || p.name.toLowerCase().includes(q) || p.sub.toLowerCase().includes(q);
+    return dateOk && catOk && searchOk;
+  });
+  document.getElementById('result-count').innerHTML = `<span>${filtered.length}</span> 件のプログラム`;
+  document.getElementById('program-list').innerHTML = filtered.map(p => `
+    <div class="program-item" onclick="showDetail(${p.id})">
+      <div class="program-item-color bar-${p.cat}"></div>
+      <div class="program-item-body">
+        <div class="program-item-top">
+          <span class="program-tag ${p.cat}">${catLabel[p.cat]}</span>
+          <span class="program-date-badge">${p.dates.join(' / ')}</span>
+        </div>
+        <div class="program-name">${p.name}</div>
+        <div class="program-sub">${p.sub}</div>
+        <div class="program-meta">
+          <div class="program-meta-item">🕐 ${p.time}</div>
+          <div class="program-meta-item">📍 ${p.venue.length>14?p.venue.slice(0,14)+'…':p.venue}</div>
+          <div class="program-price">${p.price}</div>
+        </div>
+      </div>
+    </div>
+  `).join('');
+}
+
+filterPrograms();
+
+// ===== VENUE MAP DATA =====
+const venues = [
+  { id:'studio',      pin:'A', color:'#C0392B', name:'二子玉川ライズ スタジオ＆ホール', address:'世田谷区玉川1-14-1 テラスマーケット2F', days:'10/31・11/1・11/2・11/3',
+    zoom:{x:'35%', y:'30%', scale:2.2},
+    programIds:[3,4,11] },
+  { id:'galleria',    pin:'B', color:'#C9A84C', name:'ライズ中央広場・ガレリア',         address:'世田谷区玉川1-14-1', days:'10/31・11/1・11/2・11/3',
+    zoom:{x:'55%', y:'30%', scale:2.2},
+    programIds:[7,8,12] },
+  { id:'cinema109',   pin:'C', color:'#1A5276', name:'109シネマズ二子玉川',              address:'世田谷区玉川1-14-1 テラスマーケット3F・4F', days:'10/31・11/1・11/3中心',
+    zoom:{x:'62%', y:'58%', scale:2.4},
+    programIds:[4,5,6] },
+  { id:'takashimaya', pin:'D', color:'#7D6608', name:'玉川高島屋S.C. ホワイトモール',   address:'世田谷区玉川3-17-1 南館6F', days:'10/31・11/1中心',
+    zoom:{x:'88%', y:'55%', scale:2.4},
+    programIds:[4,5] },
+  { id:'eaglet',      pin:'E', color:'#6C3483', name:'せたがやイーグレットホール',        address:'世田谷区玉川4-21-27 世田谷区民会館', days:'10/30・11/1',
+    zoom:{x:'88%', y:'25%', scale:2.4},
+    programIds:[1,2,11] },
+  { id:'ilovetheatre',pin:'F', color:'#1E8449', name:'I LOVE THEATER',                  address:'世田谷区玉川3-34-2 リオ・ヴェルデ1F', days:'日程調整中',
+    zoom:{x:'10%', y:'56%', scale:2.8},
+    programIds:[4] },
+  { id:'futakobeer',  pin:'G', color:'#935116', name:'ふたこビール醸造所',               address:'世田谷区玉川3-13-7 柳小路南角2F', days:'日程調整中',
+    zoom:{x:'10%', y:'66%', scale:2.8},
+    programIds:[12] },
+];
+
+let currentVenueId = null;
+
+function zoomToVenue(id) {
+  const v = venues.find(x => x.id === id);
+  if (!v) return;
+  currentVenueId = id;
+
+  // Zoom map
+  const wrapper = document.getElementById('map-svg-wrapper');
+  wrapper.style.transformOrigin = v.zoom.x + ' ' + v.zoom.y;
+  wrapper.style.transform = 'scale(' + v.zoom.scale + ')';
+
+  // Show back button
+  const btn = document.getElementById('map-back-btn');
+  btn.style.display = 'flex';
+
+  // Populate & show bottom sheet
+  const sheet = document.getElementById('map-bottom-sheet');
+  document.getElementById('sheet-pin').style.background = v.color;
+  document.getElementById('sheet-pin').textContent = v.pin;
+  document.getElementById('sheet-venue-name').textContent = v.name;
+  document.getElementById('sheet-venue-address').textContent = '📍 ' + v.address;
+
+  // Program cards
+  const progs = v.programIds.map(pid => programs.find(p => p.id === pid)).filter(Boolean);
+  const catLabel = {children:'Children',teens:'Teens',workshop:'Workshop',stage:'Stage',event:'Event',live:'ライブシネマ'};
+  const catColors = {children:'#1A5276',teens:'#6C3483',workshop:'#1E8449',stage:'#7D6608',event:'#922B21',live:'#935116'};
+  const bgColors = {children:'linear-gradient(135deg,#1a1a2e,#2d3561)',teens:'linear-gradient(135deg,#1e0e2e,#3d1a61)',workshop:'linear-gradient(135deg,#1a2e1a,#2a4a2a)',stage:'linear-gradient(135deg,#2e2500,#4a3d00)',event:'linear-gradient(135deg,#2e1a1a,#4a2a2a)',live:'linear-gradient(135deg,#1a1200,#3d2e00)'};
+
+  document.getElementById('sheet-program-scroll').innerHTML = progs.map(p => `
+    <div onclick="showDetail(${p.id})" style="flex-shrink:0;width:150px;border-radius:12px;background:#FFFFFF;border:2px solid #1A1A1A;overflow:hidden;box-shadow:2px 2px 0 #1A1A1A;cursor:pointer;">
+      <div style="height:72px;${bgColors[p.cat]||'background:#1a1a1a'};display:flex;align-items:center;justify-content:center;font-size:24px;position:relative;">
+        ${p.emoji}
+        <div style="position:absolute;top:6px;left:6px;background:rgba(255,255,255,0.9);border:1px solid ${catColors[p.cat]||'#333'};color:${catColors[p.cat]||'#333'};font-size:8px;font-weight:700;padding:2px 6px;border-radius:100px;">${catLabel[p.cat]}</div>
+      </div>
+      <div style="padding:8px 10px 10px;">
+        <div style="font-size:11px;font-weight:700;color:#C0392B;margin-bottom:2px;">${p.time}</div>
+        <div style="font-size:12px;font-weight:700;color:#1A1A1A;line-height:1.3;">${p.name}</div>
+        <div style="font-size:10px;color:#888;margin-top:3px;">${p.price}</div>
+      </div>
+    </div>
+  `).join('');
+
+  sheet.style.bottom = '0px';
+}
+
+function resetMap() {
+  const wrapper = document.getElementById('map-svg-wrapper');
+  wrapper.style.transform = 'scale(1)';
+  document.getElementById('map-bottom-sheet').style.bottom = '-320px';
+  document.getElementById('map-back-btn').style.display = 'none';
+  currentVenueId = null;
+}
+
+// ===== PURCHASE FLOW =====
+let purchaseQty = { parent:0, child:0, adult:0 };
+const purchasePrices = { parent:3500, child:1500, adult:3000 };
+const purchaseLabels = { parent:'親子チケット', child:'子どもチケット', adult:'大人チケット' };
+let selectedSeats = [];
+let selectedPayment = null;
+
+function startPurchase(programName) {
+  purchaseQty = { parent:0, child:0, adult:0 };
+  selectedSeats = [];
+  selectedPayment = null;
+  document.getElementById('qty-parent').textContent = '0';
+  document.getElementById('qty-child').textContent = '0';
+  document.getElementById('qty-adult').textContent = '0';
+  updateQtyTotal();
+  if (programName) document.getElementById('qty-event-name').textContent = programName;
+  pushScreen('screen-purchase-qty');
+}
+
+function changeQty(type, delta) {
+  purchaseQty[type] = Math.max(0, purchaseQty[type] + delta);
+  document.getElementById('qty-' + type).textContent = purchaseQty[type];
+  updateQtyTotal();
+}
+
+function updateQtyTotal() {
+  const total = Object.keys(purchaseQty).reduce((s, k) => s + purchaseQty[k] * purchasePrices[k], 0);
+  document.getElementById('qty-total').textContent = '¥' + total.toLocaleString();
+  const totalTickets = Object.values(purchaseQty).reduce((s,v) => s+v, 0);
+  const btn = document.getElementById('qty-next-btn');
+  if (totalTickets > 0) {
+    btn.disabled = false;
+    btn.style.background = '#C0392B';
+    btn.style.color = '#FFFFFF';
+    btn.style.borderColor = '#C0392B';
+    btn.style.cursor = 'pointer';
+    btn.style.boxShadow = '3px 3px 0 #1A1A1A';
+  } else {
+    btn.disabled = true;
+    btn.style.background = '#DDD8C0';
+    btn.style.color = '#888';
+    btn.style.borderColor = '#DDD8C0';
+    btn.style.cursor = 'not-allowed';
+    btn.style.boxShadow = 'none';
+  }
+}
+
+function goPurchaseSeat() {
+  const totalTickets = Object.values(purchaseQty).reduce((s,v) => s+v, 0);
+  if (totalTickets === 0) return;
+  selectedSeats = [];
+  renderSeatGrid(totalTickets);
+  pushScreen('screen-purchase-seat');
+}
+
+function renderSeatGrid(needed) {
+  const rows = ['A','B','C','D','E','F','G','H'];
+  const cols = 8;
+  const takenSeats = ['A1','A2','B3','B4','C5','C6','D1','D2','D7','D8','E3','F4','F5','G6','G7','H1','H2'];
+  let html = '<div style="display:grid;grid-template-columns:repeat(8,1fr);gap:6px;">';
+  rows.forEach(row => {
+    for(let c=1; c<=cols; c++) {
+      const id = row+c;
+      const taken = takenSeats.includes(id);
+      const selected = selectedSeats.includes(id);
+      const color = taken ? '#DDD8C0' : selected ? '#C0392B' : '#F5F0DC';
+      const border = taken ? '#DDD8C0' : '#1A1A1A';
+      const textColor = selected ? 'white' : taken ? '#AAA' : '#1A1A1A';
+      const cursor = taken ? 'not-allowed' : 'pointer';
+      html += `<div onclick="${taken ? '' : `toggleSeat('${id}',${needed})`}" style="aspect-ratio:1;border-radius:6px;background:${color};border:1.5px solid ${border};display:flex;align-items:center;justify-content:center;font-size:8px;font-weight:700;color:${textColor};cursor:${cursor};">${id}</div>`;
+    }
+  });
+  html += '</div>';
+  document.getElementById('seat-grid').innerHTML = html;
+}
+
+function toggleSeat(id, needed) {
+  const idx = selectedSeats.indexOf(id);
+  if (idx > -1) {
+    selectedSeats.splice(idx, 1);
+  } else {
+    if (selectedSeats.length >= needed) {
+      selectedSeats.shift();
+    }
+    selectedSeats.push(id);
+  }
+  renderSeatGrid(needed);
+  const label = document.getElementById('seat-selected-label');
+  const btn = document.getElementById('seat-next-btn');
+  if (selectedSeats.length === 0) {
+    label.textContent = 'なし';
+    btn.disabled = true;
+    btn.style.background = '#DDD8C0';
+    btn.style.color = '#888';
+    btn.style.borderColor = '#DDD8C0';
+    btn.style.cursor = 'not-allowed';
+    btn.style.boxShadow = 'none';
+  } else {
+    label.textContent = selectedSeats.join(' · ') + ' (' + selectedSeats.length + '席)';
+    if (selectedSeats.length === needed) {
+      btn.disabled = false;
+      btn.style.background = '#C0392B';
+      btn.style.color = '#FFFFFF';
+      btn.style.borderColor = '#C0392B';
+      btn.style.cursor = 'pointer';
+      btn.style.boxShadow = '3px 3px 0 #1A1A1A';
+    } else {
+      btn.disabled = true;
+      btn.style.background = '#DDD8C0';
+      btn.style.color = '#888';
+      btn.style.borderColor = '#DDD8C0';
+      btn.style.cursor = 'not-allowed';
+      btn.style.boxShadow = 'none';
+    }
+  }
+}
+
+function goPurchasePayment() {
+  selectedPayment = null;
+  // Populate summary
+  const rows = Object.keys(purchaseQty).filter(k => purchaseQty[k] > 0).map(k =>
+    `<div style="display:flex;justify-content:space-between;font-size:13px;color:#1A1A1A;padding:4px 0;">`+
+    `<span>${purchaseLabels[k]} × ${purchaseQty[k]}</span>`+
+    `<span>¥${(purchaseQty[k]*purchasePrices[k]).toLocaleString()}</span></div>`
+  ).join('');
+  document.getElementById('payment-summary-rows').innerHTML = rows;
+  const total = Object.keys(purchaseQty).reduce((s,k) => s + purchaseQty[k]*purchasePrices[k], 0);
+  document.getElementById('payment-total').textContent = '¥' + total.toLocaleString();
+  // Reset payment selection
+  ['apple','card'].forEach(t => {
+    document.getElementById('pay-' + t).style.borderColor = '#1A1A1A';
+    document.getElementById('pay-' + t + '-check').style.display = 'none';
+  });
+  document.getElementById('card-form').style.display = 'none';
+  const btn = document.getElementById('pay-btn');
+  btn.disabled = true;
+  btn.style.background = '#DDD8C0';
+  btn.style.color = '#888';
+  btn.style.borderColor = '#DDD8C0';
+  btn.style.cursor = 'not-allowed';
+  btn.style.boxShadow = 'none';
+  pushScreen('screen-purchase-payment');
+}
+
+function selectPayment(type) {
+  selectedPayment = type;
+  ['apple','card'].forEach(t => {
+    const el = document.getElementById('pay-' + t);
+    const check = document.getElementById('pay-' + t + '-check');
+    if (t === type) {
+      el.style.borderColor = '#C0392B';
+      check.style.display = 'flex';
+    } else {
+      el.style.borderColor = '#1A1A1A';
+      check.style.display = 'none';
+    }
+  });
+  document.getElementById('card-form').style.display = type === 'card' ? 'block' : 'none';
+  const btn = document.getElementById('pay-btn');
+  btn.disabled = false;
+  btn.style.background = '#C0392B';
+  btn.style.color = '#FFFFFF';
+  btn.style.borderColor = '#C0392B';
+  btn.style.cursor = 'pointer';
+  btn.style.boxShadow = '3px 3px 0 #1A1A1A';
+}
+
+function goPurchaseComplete() {
+  if (!selectedPayment) return;
+  screenHistory = [];
+  showScreen('screen-purchase-complete');
+}
+
+</script>
+</body>
+</html>
